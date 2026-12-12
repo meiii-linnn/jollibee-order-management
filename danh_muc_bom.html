@@ -1,0 +1,38 @@
+{% extends "base.html" %}
+{% block title %}Danh mục và BOM{% endblock %}
+{% block heading %}<h1>Danh mục &amp; BOM</h1><div class="sub">Món bán và định mức nguyên liệu cho một phần món (bᵢⱼ){% if not duoc_sua %} · chỉ xem{% endif %}</div>{% endblock %}
+{% block content %}
+<section class="card flat" style="display:flex;flex-direction:column;gap:14px">
+  <div class="ttl">Món bán</div>
+  <table class="t">
+    <thead><tr><th scope="col" style="width:12%">Mã món</th><th scope="col" style="width:50%">Tên món</th><th scope="col" style="width:16%">ĐVT</th><th scope="col" class="r" style="width:22%">Giá bán (đ)</th></tr></thead>
+    <tbody>{% for m in mon %}<tr><th scope="row" class="m">{{ m.ma_mon }}</th><td>{{ m.ten_mon }}</td><td>{{ m.dvt }}</td><td class="r">{{ m.gia|tien }}</td></tr>{% endfor %}</tbody>
+  </table>
+  {% if duoc_sua %}
+  <form method="post" action="{{ url_for('jsois.them_mon') }}" class="row" style="align-items:flex-end">
+    <label class="fl"><span class="lb">Tên món mới</span><input class="f" name="ten_mon" required maxlength="100" style="min-width:240px"></label>
+    <label class="fl"><span class="lb">ĐVT</span><input class="f" name="dvt" value="Phần" maxlength="20" style="min-width:90px;width:110px"></label>
+    <label class="fl"><span class="lb">Giá bán (đ)</span><input class="f" name="gia" type="number" min="1" step="1000" required style="min-width:120px;width:140px"></label>
+    <button class="btn2" type="submit">Thêm món</button>
+  </form>
+  {% endif %}
+</section>
+<section class="card flat" style="display:flex;flex-direction:column;gap:14px">
+  <div class="ttl">Định mức nguyên liệu (BOM)</div>
+  <table class="t">
+    <thead><tr><th scope="col" style="width:11%">Mã món</th><th scope="col" style="width:28%">Món</th><th scope="col" style="width:24%">Nguyên liệu</th><th scope="col" class="r" style="width:25%">Định mức / phần</th><th scope="col" style="width:8%">ĐVT</th></tr></thead>
+    <tbody>{% for b in bom %}<tr><th scope="row" class="m">{{ b.ma_mon }}</th><td>{{ ten_mon[b.ma_mon] }}</td><td>{{ nl[b.ma_nl].ten_nl }}</td>
+      {% if duoc_sua %}<td class="r"><form method="post" action="{{ url_for('jsois.sua_bom', id_bom=b.id) }}" style="display:flex;gap:6px;justify-content:flex-end"><input class="f" name="dinh_muc" value="{{ b.dinh_muc|so }}" inputmode="decimal" style="min-width:0;width:84px;height:36px;text-align:right" aria-label="Định mức {{ nl[b.ma_nl].ten_nl }} cho {{ ten_mon[b.ma_mon] }}"><button class="btn2" type="submit" style="min-height:36px;padding:0 12px">Lưu</button></form></td><td>{{ nl[b.ma_nl].don_vi }}</td>
+      {% else %}<td class="r">{{ b.dinh_muc|so }}</td><td>{{ nl[b.ma_nl].don_vi }}</td>{% endif %}</tr>{% endfor %}</tbody>
+  </table>
+  {% if duoc_sua %}
+  <form method="post" action="{{ url_for('jsois.them_bom') }}" class="row" style="align-items:flex-end">
+    <label class="fl"><span class="lb">Món</span><select class="f" name="ma_mon">{% for m in mon %}<option value="{{ m.ma_mon }}">{{ m.ma_mon }} · {{ m.ten_mon }}</option>{% endfor %}</select></label>
+    <label class="fl"><span class="lb">Nguyên liệu</span><select class="f" name="ma_nl">{% for k, n in nl.items() %}<option value="{{ k }}">{{ n.ten_nl }} ({{ n.don_vi }})</option>{% endfor %}</select></label>
+    <label class="fl"><span class="lb">Định mức / phần</span><input class="f" name="dinh_muc" inputmode="decimal" required style="min-width:0;width:130px"></label>
+    <button class="btn2" type="submit">Thêm dòng BOM</button>
+  </form>
+  <div class="lb">Thay đổi định mức chỉ áp dụng cho các đơn xác nhận từ thời điểm sửa. Đơn đã trừ kho giữ nguyên số liệu cũ.</div>
+  {% endif %}
+</section>
+{% endblock %}

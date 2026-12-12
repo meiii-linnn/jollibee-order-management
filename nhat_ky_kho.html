@@ -1,0 +1,25 @@
+{% extends "base.html" %}
+{% block title %}Nhật ký kho{% endblock %}
+{% block heading %}<h1>Nhật ký kho</h1><div class="sub">Mọi giao dịch trừ, hoàn, cảnh báo và lệnh bị bỏ qua đều được ghi lại</div>{% endblock %}
+{% block content %}
+<section class="card flat" style="display:flex;flex-direction:column;gap:16px">
+  <form method="get" class="row" style="align-items:flex-end">
+    {% if co_chon_cn %}<label class="fl"><span class="lb">Chi nhánh</span><select class="f" name="cn" onchange="this.form.submit()"><option value="">Tất cả chi nhánh</option>{% for c in chi_nhanh %}<option value="{{ c.ma_cn }}" {{ 'selected' if f_cn == c.ma_cn }}>{{ c.ten_cn }}</option>{% endfor %}</select></label>{% endif %}
+    <label class="fl"><span class="lb">Loại giao dịch</span><select class="f" name="loai" onchange="this.form.submit()"><option value="">Tất cả loại</option>{% for l in loai_ds %}<option value="{{ l }}" {{ 'selected' if f_loai == l }}>{{ l }}</option>{% endfor %}</select></label>
+    <label class="fl"><span class="lb">Mã đơn</span><input class="f" type="text" name="ma_don" value="{{ f_don }}" placeholder="Ví dụ DH001" style="min-width:140px"></label>
+    <button class="btn2" type="submit">Lọc</button>
+  </form>
+  <table class="t">
+    <thead><tr><th scope="col" style="width:7%">Mã GD</th><th scope="col" style="width:8%">Thời gian</th><th scope="col" style="width:7%">Mã đơn</th><th scope="col" style="width:11%">Chi nhánh</th><th scope="col" style="width:9%">Loại</th><th scope="col" style="width:12%">Nguyên liệu</th><th scope="col" class="r" style="width:7%">Số lượng</th><th scope="col" class="r" style="width:7%">Tồn trước</th><th scope="col" class="r" style="width:7%">Tồn sau</th><th scope="col" style="width:25%">Ghi chú</th></tr></thead>
+    <tbody>
+    {% for g in ds %}<tr><th scope="row" class="m">{{ g.ma_gd }}</th><td>{{ g.thoi_gian|gio('%H:%M:%S') }}</td>
+      <td>{% if g.ma_don %}<a href="{{ url_for('jsois.chi_tiet_don', ma_don=g.ma_don) }}">{{ g.ma_don }}</a>{% else %}—{% endif %}</td>
+      <td>{{ ten_cn[g.ma_cn] }}</td><td><span class="chip {{ g.loai|loai_chip }}">{{ g.loai }}</span></td>
+      <td>{{ ten_nl[g.ma_nl][0] if g.ma_nl else '—' }}</td>
+      <td class="r">{{ ('%+g'|format(g.so_luong)) if g.loai in ('TRỪ', 'HOÀN') else '—' }}</td>
+      <td class="r">{{ g.ton_truoc|so if g.ton_truoc is not none else '—' }}</td><td class="r">{{ g.ton_sau|so if g.ton_sau is not none else '—' }}</td><td>{{ g.ghi_chu }}</td></tr>
+    {% else %}<tr><td colspan="10" style="color:var(--muted)">Chưa có giao dịch kho nào.</td></tr>{% endfor %}
+    </tbody>
+  </table>
+</section>
+{% endblock %}

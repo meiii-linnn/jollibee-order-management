@@ -1,0 +1,47 @@
+{% extends "base.html" %}
+{% block title %}Tổng quan{% endblock %}
+{% block heading %}<h1>Tổng quan chuỗi</h1><div class="sub">Cập nhật lúc {{ bay_gio|gio('%H:%M · %d/%m/%Y') }}</div>{% endblock %}
+{% block content %}
+<div class="row" style="align-items:center">
+  <span class="lb">Chi nhánh</span>
+  <a class="seg {{ 'on' if not ma_cn }}" href="{{ url_for('jsois.tong_quan') }}">Tất cả</a>
+  {% for c in chi_nhanh %}<a class="seg {{ 'on' if ma_cn == c.ma_cn }}" href="{{ url_for('jsois.tong_quan', cn=c.ma_cn) }}">{{ c.ten_cn }} ({{ c.ma_cn }})</a>{% endfor %}
+</div>
+<div class="row">
+  <div class="card kpi"><div class="lb">Tổng số đơn</div><div class="n">{{ tk.tong }}</div></div>
+  <div class="card kpi"><div class="lb">Đã xác nhận</div><div class="n">{{ tk.theo_trang_thai['Đã xác nhận']|length }}</div>{% if tk.theo_trang_thai['Đã xác nhận'] %}<span><span class="chip ok">{{ tk.theo_trang_thai['Đã xác nhận']|join(', ') }}</span></span>{% endif %}</div>
+  <div class="card kpi"><div class="lb">Chờ xác nhận</div><div class="n">{{ tk.theo_trang_thai['Chờ xác nhận']|length }}</div>{% if tk.theo_trang_thai['Chờ xác nhận'] %}<span><span class="chip wt">{{ tk.theo_trang_thai['Chờ xác nhận']|join(', ') }}</span></span>{% endif %}</div>
+  <div class="card kpi"><div class="lb">Đã hủy</div><div class="n">{{ tk.theo_trang_thai['Đã hủy']|length }}</div>{% if tk.theo_trang_thai['Đã hủy'] %}<span><span class="chip no">{{ tk.theo_trang_thai['Đã hủy']|join(', ') }}</span></span>{% endif %}</div>
+  <div class="card kpi hot"><div class="lb" style="color:#5A4A00">Giá trị đơn xác nhận</div><div class="n">{{ tk.gia_tri_xac_nhan|tien }} đ</div></div>
+</div>
+<div class="row">
+  <div class="card"><div class="ttl">Đơn theo kênh</div>
+    {% for k, n in tk.theo_kenh.items() %}<div class="bars"><span style="width:44px">{{ k }}</span><div class="bar"><i style="width:{{ (100 * n / tk.tong) if tk.tong else 0 }}%;background:var(--red)"></i></div><b>{{ n }}</b></div>{% endfor %}
+  </div>
+  <div class="card"><div class="ttl">Đơn theo chi nhánh</div>
+    {% for c in chi_nhanh %}<div class="bars"><span>{{ c.ten_ngan }}</span><div class="bar"><i style="width:{{ (100 * tk.theo_cn[c.ma_cn] / tk.tong) if tk.tong else 0 }}%;background:var(--yellow)"></i></div><b>{{ tk.theo_cn[c.ma_cn] }}</b></div>{% endfor %}
+  </div>
+  <div class="card {{ 'warnbox' if canh_bao }}"><div class="ttl">{{ 'Cảnh báo thiếu nguyên liệu' if canh_bao else 'Cảnh báo thiếu nguyên liệu' }}</div>
+    {% if canh_bao %}{% for c in canh_bao %}<div style="font-size:13px;line-height:1.6">{{ c[0]|upper }}{{ c[1:] }}. Đơn giữ trạng thái Chờ xác nhận.</div>{% endfor %}
+    {% else %}<div style="font-size:13px;line-height:1.6;color:var(--muted)">Hiện chưa có đơn nào bị từ chối xác nhận vì thiếu nguyên liệu.</div>{% endif %}
+  </div>
+</div>
+<section class="card flat" style="display:flex;flex-direction:column;gap:14px">
+  <div class="row" style="align-items:center;justify-content:space-between"><div class="ttl">Tồn kho hiện tại theo chi nhánh</div><span class="chip {{ 'ok' if so_khop == tong_dong else 'bad' }}">Đối chiếu: {{ so_khop }}/{{ tong_dong }} dòng khớp</span></div>
+  {% set cac = chi_nhanh if not ma_cn else chi_nhanh|selectattr('ma_cn', 'equalto', ma_cn)|list %}
+  <table class="t">
+    <thead><tr><th scope="col" style="width:30%">Nguyên liệu</th><th scope="col" style="width:10%">ĐVT</th>{% for c in cac %}<th scope="col" class="r">{{ c.ten_ngan }} ({{ c.ma_cn }})</th>{% endfor %}<th scope="col" style="width:14%">Đối chiếu</th></tr></thead>
+    <tbody>
+    {% for ma_nl, n in nl.items() %}
+      <tr><th scope="row">{{ n.ten_nl }}</th><td>{{ n.don_vi }}</td>
+        {% for c in cac %}{% set d = ton[ma_nl][c.ma_cn] %}<td class="r">{% if d.sap_het %}<span class="chip bad">{{ d.hien_tai|so }} · Sắp hết</span>{% else %}{{ d.hien_tai|so }}{% endif %}</td>{% endfor %}
+        <td>{% set tat_ca = khop_nl[ma_nl] %}<span class="chip {{ 'ok' if tat_ca else 'bad' }}">{{ 'Khớp' if tat_ca else 'Lệch' }}</span></td></tr>
+    {% endfor %}
+    </tbody>
+  </table>
+</section>
+<section class="card cardrow" style="align-items:center;justify-content:space-between;gap:12px">
+  <div><div class="ttl">Khởi tạo lại dữ liệu</div><div class="sub">Đưa tồn kho về đầu kỳ và xóa toàn bộ đơn hàng, nhật ký để chạy lại từ đầu.</div></div>
+  <form method="post" action="{{ url_for('jsois.khoi_tao_lai') }}" onsubmit="return confirm('Xóa toàn bộ đơn và nhật ký, đưa tồn kho về đầu kỳ?');"><button class="btn2" type="submit">Khởi tạo lại dữ liệu</button></form>
+</section>
+{% endblock %}

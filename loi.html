@@ -1,0 +1,7 @@
+{% extends "base.html" %}
+{% block title %}Lỗi {{ ma }}{% endblock %}
+{% block heading %}<h1>Không thể thực hiện</h1><div class="sub">Mã lỗi {{ ma }}</div>{% endblock %}
+{% block content %}
+<section class="card"><div class="alert bad">{{ thong_diep }}</div>
+<div><a class="seg" href="{{ url_for('jsois.tong_quan') }}">Về trang chính</a></div></section>
+{% endblock %}

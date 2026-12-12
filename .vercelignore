@@ -1,0 +1,5 @@
+test_jsois.py
+conftest.py
+instance/
+.venv/
+*.md

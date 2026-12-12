@@ -1,0 +1,118 @@
+{% extends "base.html" %}
+{% block title %}Đơn hàng{% endblock %}
+{% block heading %}<h1>Đơn hàng</h1><div class="sub">Đơn từ 3 kênh về chung một danh sách xử lý{% if cn_co_dinh %} · chỉ hiển thị chi nhánh của bạn{% endif %}</div>{% endblock %}
+{% block content %}
+<section class="card flat" style="display:flex;flex-direction:column;gap:16px">
+  <form method="get" class="row" style="align-items:flex-end" id="loc">
+    <label class="fl"><span class="lb">Kênh</span><select class="f" name="kenh" onchange="this.form.submit()"><option value="">Tất cả kênh</option>{% for k in ['POS','WEB','DEL'] %}<option value="{{ k }}" {{ 'selected' if f_kenh == k }}>{{ k }}</option>{% endfor %}</select></label>
+    {% if not cn_co_dinh %}<label class="fl"><span class="lb">Chi nhánh</span><select class="f" name="cn" onchange="this.form.submit()"><option value="">Tất cả chi nhánh</option>{% for c in chi_nhanh %}<option value="{{ c.ma_cn }}" {{ 'selected' if f_cn == c.ma_cn }}>{{ c.ten_cn }}</option>{% endfor %}</select></label>{% endif %}
+    <label class="fl"><span class="lb">Trạng thái</span><select class="f" name="tt" onchange="this.form.submit()"><option value="">Tất cả trạng thái</option>{% for t in trang_thai %}<option value="{{ t }}" {{ 'selected' if f_tt == t }}>{{ t }}</option>{% endfor %}</select></label>
+  </form>
+  <form method="post" action="{{ url_for('jsois.xac_nhan_dong_thoi') }}" id="f-dt"></form>
+  <div class="row" style="align-items:center">
+    <button class="btn2" type="submit" form="f-dt">Xác nhận đồng thời các đơn đã chọn</button>
+    {% if nd.vai_tro == 'quanly' %}
+    <form method="post" action="{{ url_for('jsois.nap_mau') }}" style="margin:0"><input type="hidden" name="nhom" value="kich_ban"><button class="btn2" type="submit">Nạp 4 đơn mẫu DH001–DH004</button></form>
+    <form method="post" action="{{ url_for('jsois.nap_mau') }}" style="margin:0"><input type="hidden" name="nhom" value="them"><button class="btn2" type="submit">Nạp thêm đơn mẫu DH005–DH008</button></form>
+    {% endif %}
+  </div>
+  <table class="t">
+    <thead><tr><th scope="col" style="width:5%"><span class="lb">Chọn</span></th><th scope="col" style="width:8%">Mã đơn</th><th scope="col" style="width:13%">Mã tham chiếu</th><th scope="col" style="width:7%">Kênh</th><th scope="col" style="width:14%">Chi nhánh</th><th scope="col" style="width:24%">Nội dung</th><th scope="col" class="r" style="width:10%">Tổng tiền</th><th scope="col" style="width:19%">Trạng thái</th></tr></thead>
+    <tbody>
+    {% for r in dong %}{% set d = r.don %}
+      <tr>
+        <td>{% if d.trang_thai == 'Chờ xác nhận' %}<input type="checkbox" name="ma_don" value="{{ d.ma_don }}" form="f-dt" aria-label="Chọn đơn {{ d.ma_don }}" style="width:20px;height:20px">{% else %}<br>{% endif %}</td>
+        <th scope="row"><a href="{{ url_for('jsois.chi_tiet_don', ma_don=d.ma_don) }}">{{ d.ma_don }}</a></th>
+        <td>{{ d.ma_tham_chieu }}</td><td>{{ d.ma_kenh }}</td><td>{{ ten_cn[d.ma_cn] }}</td><td>{{ r.noi_dung }}</td>
+        <td class="r">{{ d.tong_tien|tien }}</td>
+        <td><span class="chip {{ d.trang_thai|trang_thai_chip }}">{{ d.trang_thai }}</span>{% if d.da_che_bien and d.trang_thai == 'Đã xác nhận' %} <span class="chip wt">Đang chế biến</span>{% endif %}{% if d.canh_bao and d.trang_thai == 'Chờ xác nhận' %} <span class="chip bad">{{ d.canh_bao }}</span>{% endif %}</td>
+      </tr>
+    {% else %}
+      <tr><td colspan="8" style="color:var(--muted)">Chưa có đơn nào phù hợp. Hãy tạo đơn ở bên dưới{% if nd.vai_tro == 'quanly' %} hoặc nạp đơn mẫu{% endif %}.</td></tr>
+    {% endfor %}
+    </tbody>
+  </table>
+</section>
+
+<section class="card flat" style="display:flex;flex-direction:column;gap:18px" id="tao-don">
+  <div class="row" style="align-items:center;justify-content:space-between">
+    <div class="ttl">Tạo đơn hàng</div>
+    <label style="display:flex;align-items:center;gap:8px"><span class="lb">Nạp đơn mẫu</span>
+      <select class="f" id="mau"><option value="">Chọn một đơn mẫu</option>{% for m in du_lieu.mau %}<option value="{{ m.ma }}">{{ m.nhan }}</option>{% endfor %}</select></label>
+  </div>
+  <form method="post" action="{{ url_for('jsois.tao_don') }}" id="f-tao" style="display:flex;flex-wrap:wrap;gap:28px">
+    <div style="flex:1 1 340px;display:flex;flex-direction:column;gap:16px">
+      <div class="fl"><span class="lb">Kênh đặt hàng</span>
+        <div class="row" style="gap:8px">{% for k in ['POS','WEB','DEL'] %}<button type="button" class="seg {{ 'on' if loop.first }}" data-kenh="{{ k }}">{{ k }}</button>{% endfor %}</div></div>
+      <div class="fl"><span class="lb">Chi nhánh xử lý</span>
+        <div class="row" style="gap:8px">{% for c in chi_nhanh %}<button type="button" class="seg {{ 'on' if c.ma_cn == cn_mac_dinh }}" data-cn="{{ c.ma_cn }}" {{ 'disabled' if cn_co_dinh and c.ma_cn != cn_co_dinh }}>{{ c.ten_ngan }} ({{ c.ma_cn }})</button>{% endfor %}</div></div>
+      <label class="fl"><span class="lb">Mã tham chiếu</span><input class="f" type="text" name="ma_tham_chieu" id="in-tc" readonly></label>
+      <label class="fl"><span class="lb">Ghi chú</span><input class="f" type="text" name="ghi_chu" maxlength="200" placeholder="Ghi chú cho đơn hàng"></label>
+      <input type="hidden" name="kenh" id="in-kenh"><input type="hidden" name="cn" id="in-cn">
+    </div>
+    <div style="flex:1 1 420px;display:flex;flex-direction:column;gap:10px">
+      <span class="lb">Món đặt</span>
+      {% for m in du_lieu.mon %}
+      <div class="dish"><div><div style="font-size:14px;font-weight:600">{{ m.ten }}</div><div class="lb">{{ m.gia|tien }} đ</div></div>
+        <div style="display:flex;align-items:center;gap:8px"><button type="button" class="stp" data-giam="{{ m.ma }}" aria-label="Giảm số lượng {{ m.ten }}">−</button><b class="q" id="q-{{ m.ma }}">0</b><button type="button" class="stp" data-tang="{{ m.ma }}" aria-label="Tăng số lượng {{ m.ten }}">+</button><input type="hidden" name="sl_{{ m.ma }}" id="sl-{{ m.ma }}" value="0"></div></div>
+      {% endfor %}
+      <div style="display:flex;justify-content:space-between;align-items:center;border-top:1px solid var(--line);padding-top:12px"><span class="lb">Tổng tiền</span><b id="tong" style="font-size:22px;color:var(--red)">0 đ</b></div>
+      <div><div class="lb" style="margin-bottom:6px">Nguyên liệu cần theo BOM tại chi nhánh đã chọn</div><div id="nhu-cau" style="font-size:13px;line-height:1.7;color:var(--muted)">Chưa chọn món.</div></div>
+      <div id="canh-bao" class="alert bad" hidden></div>
+      <div><button type="submit" class="btn" id="nut-tao" disabled>Tạo đơn</button></div>
+    </div>
+  </form>
+</section>
+<script type="application/json" id="du-lieu">{{ du_lieu|tojson }}</script>
+{% endblock %}
+{% block scripts %}
+<script>
+(function () {
+  var D = JSON.parse(document.getElementById('du-lieu').textContent);
+  var cnCoDinh = {{ (cn_co_dinh or '')|tojson }};
+  var kenh = 'POS', cn = {{ cn_mac_dinh|tojson }}, sl = {};
+  D.mon.forEach(function (m) { sl[m.ma] = 0; });
+  function so(x) { return (Math.round(x * 100) / 100).toLocaleString('vi-VN'); }
+  function ve() {
+    document.querySelectorAll('[data-kenh]').forEach(function (b) { b.classList.toggle('on', b.dataset.kenh === kenh); });
+    document.querySelectorAll('[data-cn]').forEach(function (b) { b.classList.toggle('on', b.dataset.cn === cn); });
+    document.getElementById('in-kenh').value = kenh;
+    document.getElementById('in-cn').value = cn;
+    document.getElementById('in-tc').value = D.ma_tc[kenh];
+    var tong = 0, can = {}, coMon = false;
+    D.mon.forEach(function (m) {
+      var q = sl[m.ma];
+      document.getElementById('q-' + m.ma).textContent = q;
+      document.getElementById('sl-' + m.ma).value = q;
+      tong += q * m.gia;
+      if (q > 0) { coMon = true; var b = D.bom[m.ma] || {}; Object.keys(b).forEach(function (nl) { can[nl] = (can[nl] || 0) + q * b[nl]; }); }
+    });
+    document.getElementById('tong').textContent = tong.toLocaleString('vi-VN') + ' đ';
+    var ds = Object.keys(can), thieu = [];
+    document.getElementById('nhu-cau').textContent = ds.length ? '' : 'Chưa chọn món.';
+    ds.forEach(function (nl) {
+      var ton = D.ton[cn][nl], dong = document.createElement('div');
+      dong.textContent = D.nl[nl].ten + ': cần ' + so(can[nl]) + ' ' + D.nl[nl].dv.toLowerCase() + ' (tồn ' + so(ton) + ')';
+      if (ton < can[nl]) { dong.style.color = '#A8101F'; dong.style.fontWeight = '700'; thieu.push(D.nl[nl].ten + ': cần ' + so(can[nl]) + ', tồn còn ' + so(ton)); }
+      document.getElementById('nhu-cau').appendChild(dong);
+    });
+    var cb = document.getElementById('canh-bao');
+    cb.hidden = thieu.length === 0;
+    cb.textContent = thieu.length ? 'Tồn hiện tại chưa đủ cho đơn này. ' + thieu.join('; ') + '. Hệ thống vẫn nhận đơn nhưng sẽ từ chối xác nhận cho tới khi đủ nguyên liệu.' : '';
+    document.getElementById('nut-tao').disabled = !coMon;
+  }
+  document.querySelectorAll('[data-kenh]').forEach(function (b) { b.addEventListener('click', function () { kenh = b.dataset.kenh; ve(); }); });
+  document.querySelectorAll('[data-cn]').forEach(function (b) { b.addEventListener('click', function () { if (!b.disabled) { cn = b.dataset.cn; ve(); } }); });
+  document.querySelectorAll('[data-tang]').forEach(function (b) { b.addEventListener('click', function () { sl[b.dataset.tang] = Math.min(99, sl[b.dataset.tang] + 1); ve(); }); });
+  document.querySelectorAll('[data-giam]').forEach(function (b) { b.addEventListener('click', function () { sl[b.dataset.giam] = Math.max(0, sl[b.dataset.giam] - 1); ve(); }); });
+  document.getElementById('mau').addEventListener('change', function (e) {
+    var m = D.mau.find(function (x) { return x.ma === e.target.value; });
+    if (!m) return;
+    kenh = m.kenh; if (!cnCoDinh) cn = m.cn;
+    D.mon.forEach(function (x) { sl[x.ma] = m.mon[x.ma] || 0; });
+    ve();
+  });
+  ve();
+})();
+</script>
+{% endblock %}

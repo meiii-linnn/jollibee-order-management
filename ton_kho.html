@@ -1,0 +1,23 @@
+{% extends "base.html" %}
+{% block title %}Tồn kho{% endblock %}
+{% block heading %}<h1>Tồn kho</h1><div class="sub">Tồn đối chiếu = Tồn đầu kỳ − Σ Trừ + Σ Hoàn{% if not co_chon_cn %} · chỉ hiển thị chi nhánh của bạn{% endif %}</div>{% endblock %}
+{% block content %}
+{% if co_chon_cn %}
+<div class="row" style="align-items:center"><span class="lb">Chi nhánh</span>
+  <a class="seg {{ 'on' if not ma_cn }}" href="{{ url_for('jsois.ton_kho') }}">Tất cả</a>
+  {% for c in chi_nhanh %}<a class="seg {{ 'on' if ma_cn == c.ma_cn }}" href="{{ url_for('jsois.ton_kho', cn=c.ma_cn) }}">{{ c.ten_cn }} ({{ c.ma_cn }})</a>{% endfor %}
+  <span class="chip {{ 'ok' if so_khop == tong_dong else 'bad' }}">Đối chiếu: {{ so_khop }}/{{ tong_dong }} dòng khớp</span></div>
+{% endif %}
+{% for c in cac_cn %}
+<section class="card flat" style="display:flex;flex-direction:column;gap:14px">
+  <div class="row" style="align-items:center;justify-content:space-between"><div class="ttl">{{ c.ten_cn }} ({{ c.ma_cn }})</div><span class="lb">{{ c.dia_chi }}</span></div>
+  <table class="t">
+    <thead><tr><th scope="col" style="width:30%">Nguyên liệu</th><th scope="col" style="width:9%">ĐVT</th><th scope="col" class="r" style="width:13%">Đầu kỳ</th><th scope="col" class="r" style="width:12%">Trừ</th><th scope="col" class="r" style="width:12%">Hoàn</th><th scope="col" class="r" style="width:13%">Hiện tại</th><th scope="col" style="width:11%">Đối chiếu</th></tr></thead>
+    <tbody>{% for d in nhom[c.ma_cn] %}<tr><th scope="row">{{ d.ten_nl }}</th><td>{{ d.don_vi }}</td><td class="r">{{ d.dau_ky|so }}</td><td class="r">{{ d.tru|so }}</td><td class="r">{{ d.hoan|so }}</td>
+      <td class="r"><b>{% if d.sap_het %}<span class="chip bad">{{ d.hien_tai|so }}</span>{% else %}{{ d.hien_tai|so }}{% endif %}</b></td>
+      <td><span class="chip {{ 'ok' if d.khop else 'bad' }}">{{ 'Khớp' if d.khop else 'Lệch' }}</span></td></tr>{% endfor %}</tbody>
+  </table>
+  <div class="lb">Số tồn tô đỏ là sắp hết: còn dưới 2 lần định mức lớn nhất của nguyên liệu đó.</div>
+</section>
+{% endfor %}
+{% endblock %}

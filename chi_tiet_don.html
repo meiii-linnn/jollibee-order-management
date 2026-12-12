@@ -1,0 +1,74 @@
+{% extends "base.html" %}
+{% block title %}Đơn {{ don.ma_don }}{% endblock %}
+{% block heading %}
+<div class="sub" style="margin:0"><a href="{{ url_for('jsois.don_hang') }}">Đơn hàng</a> / {{ don.ma_don }}</div>
+<div style="display:flex;align-items:center;gap:12px;margin-top:6px;flex-wrap:wrap"><h1>Đơn {{ don.ma_don }}</h1><span class="chip {{ don.trang_thai|trang_thai_chip }}">{{ don.trang_thai }}</span>
+{% if don.canh_bao and don.trang_thai == 'Chờ xác nhận' %}<span class="chip bad">{{ don.canh_bao }}</span>{% endif %}</div>
+{% endblock %}
+{% block content %}
+<section class="card cardrow">
+  <div><div class="lb">Mã tham chiếu</div><div class="v">{{ don.ma_tham_chieu }}</div></div>
+  <div><div class="lb">Kênh</div><div class="v">{{ don.ma_kenh }} · {{ kenh.ten_kenh }}</div></div>
+  <div><div class="lb">Chi nhánh xử lý</div><div class="v">{{ cn.ten_cn }} ({{ cn.ma_cn }})</div></div>
+  <div><div class="lb">Tạo lúc</div><div class="v">{{ don.tao_luc|gio }}</div></div>
+  <div><div class="lb">Xác nhận lúc</div><div class="v">{{ don.xac_nhan_luc|gio }}</div></div>
+  <div><div class="lb">Chế biến</div><div class="v">{{ 'Đã bắt đầu' if don.da_che_bien else 'Chưa bắt đầu' }}</div></div>
+  {% if don.ghi_chu %}<div><div class="lb">Ghi chú</div><div class="v">{{ don.ghi_chu }}</div></div>{% endif %}
+  <div style="flex:1 1 100%;display:flex;flex-wrap:wrap;gap:10px;padding-top:6px;align-items:center">
+    {% if don.trang_thai == 'Chờ xác nhận' %}
+      <form method="post" action="{{ url_for('jsois.xac_nhan', ma_don=don.ma_don) }}"><button class="btn" type="submit">Xác nhận đơn</button></form>
+      <form method="post" action="{{ url_for('jsois.huy', ma_don=don.ma_don) }}"><button class="btn2" type="submit">Hủy đơn</button></form>
+    {% elif don.trang_thai == 'Đã xác nhận' %}
+      <button class="btn" type="button" disabled>Đã xác nhận</button>
+      {% if not don.da_che_bien %}
+      <form method="post" action="{{ url_for('jsois.che_bien', ma_don=don.ma_don) }}"><button class="btn" type="submit">Bắt đầu chế biến</button></form>
+      <form method="post" action="{{ url_for('jsois.huy', ma_don=don.ma_don) }}"><button class="btn2" type="submit">Hủy đơn và hoàn kho</button></form>
+      {% else %}
+      <button class="btn" type="button" disabled>Đang chế biến</button>
+      <form method="post" action="{{ url_for('jsois.huy', ma_don=don.ma_don) }}" onsubmit="return confirm('Đơn đã bắt đầu chế biến nên hủy sẽ không hoàn kho. Tiếp tục hủy?');"><button class="btn2" type="submit">Hủy đơn (không hoàn kho)</button></form>
+      {% endif %}
+    {% else %}
+      <button class="btn" type="button" disabled>Đã hủy</button>
+      <form method="post" action="{{ url_for('jsois.huy', ma_don=don.ma_don) }}"><button class="btn2" type="submit">Gửi lại lệnh hủy</button></form>
+    {% endif %}
+    <form method="post" action="{{ url_for('jsois.gui_lai', ma_don=don.ma_don) }}"><button class="btn2" type="submit">Gửi lại yêu cầu</button></form>
+  </div>
+</section>
+<div class="row" style="align-items:flex-start">
+  <section class="card" style="flex:1 1 380px"><div class="ttl">Món trong đơn</div>
+    <table class="t">
+      <thead><tr><th scope="col" style="width:40%">Món</th><th scope="col" class="r" style="width:12%">SL</th><th scope="col" class="r" style="width:22%">Đơn giá</th><th scope="col" class="r" style="width:26%">Thành tiền</th></tr></thead>
+      <tbody>{% for c in don.chi_tiet %}<tr><th scope="row">{{ c.mon.ten_mon }}</th><td class="r">{{ c.so_luong }}</td><td class="r">{{ c.don_gia|tien }}</td><td class="r">{{ (c.so_luong * c.don_gia)|tien }}</td></tr>{% endfor %}</tbody>
+      <tfoot><tr><td>Tổng tiền</td><td><br></td><td><br></td><td class="r" style="color:var(--red)">{{ don.tong_tien|tien }} đ</td></tr></tfoot>
+    </table>
+  </section>
+  <section class="card" style="flex:1 1 560px">
+    <div class="row" style="align-items:center;justify-content:space-between;gap:8px"><div class="ttl">Nguyên liệu theo BOM tại {{ cn.ten_ngan }}</div><span class="lb">Qᵢ = Σⱼ qⱼ × bᵢⱼ</span></div>
+    <table class="t">
+      {% if che_do == 'da_huy' %}
+      <thead><tr><th scope="col" style="width:26%">Nguyên liệu</th><th scope="col" style="width:30%">Cách tính</th><th scope="col" class="r" style="width:16%">Nhu cầu</th><th scope="col" style="width:28%">Kho</th></tr></thead>
+      <tbody>{% for n in bom %}<tr><th scope="row">{{ n.ten_nl }}</th><td>{{ n.cach_tinh }}</td><td class="r">{{ n.nhu_cau|so }}</td>
+        <td>{% if don.da_hoan %}<span class="chip ok">Đã hoàn {{ n.nhu_cau|so }}</span>{% elif n.truoc is defined %}<span class="chip no">Không hoàn</span>{% else %}<span class="chip no">Chưa trừ kho</span>{% endif %}</td></tr>{% endfor %}</tbody>
+      {% else %}
+      <thead><tr><th scope="col" style="width:24%">Nguyên liệu</th><th scope="col" style="width:26%">Cách tính</th><th scope="col" class="r" style="width:16%">Nhu cầu</th><th scope="col" class="r" style="width:17%">Tồn trước</th><th scope="col" class="r" style="width:17%">Tồn sau</th></tr></thead>
+      <tbody>{% for n in bom %}<tr><th scope="row">{{ n.ten_nl }}</th><td>{{ n.cach_tinh }}</td><td class="r">{{ n.nhu_cau|so }}</td>
+        {% if che_do == 'da_tru' %}<td class="r">{{ n.truoc|so }}</td><td class="r"><b>{{ n.sau|so }}</b></td>
+        {% else %}<td class="r">{{ n.hien_tai|so }}</td><td class="r">{% if n.thieu %}<span class="chip bad">Thiếu {{ (n.nhu_cau - n.hien_tai)|so }}</span>{% else %}<b>{{ (n.hien_tai - n.nhu_cau)|so }}</b>{% endif %}</td>{% endif %}</tr>{% endfor %}</tbody>
+      {% endif %}
+    </table>
+    <div class="row" style="gap:8px;align-items:center">
+      {% if che_do == 'du_kien' %}<span class="chip {{ 'bad' if co_thieu else 'ok' }}">{{ 'Thiếu nguyên liệu' if co_thieu else 'Đủ nguyên liệu' }}</span><span class="lb">Cột "Tồn sau" là dự kiến, kho chỉ bị trừ khi đơn được xác nhận.</span>
+      {% elif che_do == 'da_tru' %}<span class="chip ok">Đã trừ kho</span><span class="lb">Tồn trước và tồn sau lấy từ nhật ký lúc xác nhận.</span>
+      {% else %}<span class="chip no">Đơn đã hủy</span>{% endif %}
+    </div>
+  </section>
+</div>
+<section class="card flat" style="display:flex;flex-direction:column;gap:14px"><div class="ttl">Nhật ký kho của đơn</div>
+  {% if nhat_ky %}
+  <table class="t">
+    <thead><tr><th scope="col" style="width:9%">Mã GD</th><th scope="col" style="width:15%">Thời gian</th><th scope="col" style="width:12%">Loại</th><th scope="col" style="width:20%">Nguyên liệu</th><th scope="col" class="r" style="width:12%">Số lượng</th><th scope="col" style="width:32%">Ghi chú</th></tr></thead>
+    <tbody>{% for g in nhat_ky %}<tr><th scope="row" class="m">{{ g.ma_gd }}</th><td>{{ g.thoi_gian|gio('%H:%M:%S') }}</td><td><span class="chip {{ g.loai|loai_chip }}">{{ g.loai }}</span></td><td>{{ ten_nl[g.ma_nl] if g.ma_nl else '—' }}</td><td class="r">{{ ('%+g'|format(g.so_luong)) if g.ma_nl and g.loai in ('TRỪ', 'HOÀN') else '—' }}</td><td>{{ g.ghi_chu }}</td></tr>{% endfor %}</tbody>
+  </table>
+  {% else %}<div class="sub" style="margin:0">Đơn chưa phát sinh giao dịch kho.</div>{% endif %}
+</section>
+{% endblock %}
