@@ -63,13 +63,12 @@ DON_MAU = [
     {"ma_don": "DH008", "ma_kenh": "WEB", "ma_cn": "CN02", "ma_tham_chieu": "WEB-000003", "mon": {"M01": 2, "M05": 1}},
 ]
 
-MAT_KHAU = "Jsois@123"
-
-USERS = {
-    "quanly01": {"ten": "Quản lý vận hành chuỗi", "vai_tro": "quanly", "cn": None, "viet_tat": "QL"},
-    "thungan01": {"ten": "Thu ngân · Pasteur", "vai_tro": "thungan", "cn": "CN01", "viet_tat": "TN"},
-    "thungan02": {"ten": "Thu ngân · Trần Hưng Đạo", "vai_tro": "thungan", "cn": "CN02", "viet_tat": "TN"},
-    "kho01": {"ten": "Nhân viên kho", "vai_tro": "kho", "cn": None, "viet_tat": "NK"},
+# Lựa chọn khi vào hệ thống: không có tài khoản hay phân vai trò, chỉ chọn phạm vi làm việc.
+# "cn" là chi nhánh bị giới hạn (None = toàn chuỗi, xem được mọi chi nhánh).
+LUA_CHON = {
+    "CN01": {"ten": "Jollibee Pasteur", "mo_ta": "194D Pasteur, phường Xuân Hòa, TP.HCM", "cn": "CN01", "viet_tat": "01"},
+    "CN02": {"ten": "Jollibee Trần Hưng Đạo", "mo_ta": "354–356 Trần Hưng Đạo, phường Chợ Quán, TP.HCM", "cn": "CN02", "viet_tat": "02"},
+    "ALL": {"ten": "Toàn chuỗi", "mo_ta": "Xem và xử lý đơn, kho của cả 2 chi nhánh", "cn": None, "viet_tat": "TC"},
 }
 
 # Mã ca kiểm thử: TC-<nhóm>-<số thứ tự>

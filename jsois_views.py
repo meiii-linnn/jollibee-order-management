@@ -1,16 +1,17 @@
-"""Các màn hình và thao tác của hệ thống, kèm kiểm soát vai trò và phạm vi chi nhánh."""
+"""Các màn hình và thao tác của hệ thống, kèm giới hạn phạm vi theo chi nhánh đã chọn khi vào."""
 from __future__ import annotations
 
 import re
 from functools import wraps
 
-from flask import (Blueprint, abort, flash, g, redirect, render_template, request, session, url_for)
+from flask import (Blueprint, abort, flash, g, redirect, render_template, request, send_file, session, url_for)
 from sqlalchemy import select
 from sqlalchemy.exc import IntegrityError
 
 import jsois_db as db
 import jsois_seed as seed
 import jsois_services as services
+import jsois_xuat as xuat
 from jsois_models import (Bom, ChiNhanh, DonHang, GiaoDichKho, Kenh, Mon, NguyenLieu, TonKho)
 from jsois_services import LoiNghiepVu
 
@@ -20,14 +21,13 @@ BAN_DUNG = "2026.12.12-r1"
 bp = Blueprint("jsois", __name__)
 
 NHAN_KENH = {"POS": "Tại quầy", "WEB": "Website/App", "DEL": "Giao hàng beFood"}
-TRANG_CHU = {"quanly": "jsois.tong_quan", "thungan": "jsois.don_hang", "kho": "jsois.ton_kho"}
 MENU = [
-    ("jsois.tong_quan", "Tổng quan", ("quanly",),
+    ("jsois.tong_quan", "Tổng quan",
      '<rect x="3" y="3" width="7" height="7"/><rect x="14" y="3" width="7" height="7"/><rect x="3" y="14" width="7" height="7"/><rect x="14" y="14" width="7" height="7"/>'),
-    ("jsois.don_hang", "Đơn hàng", ("quanly", "thungan"), '<path d="M8 6h13M8 12h13M8 18h13M3 6h.01M3 12h.01M3 18h.01"/>'),
-    ("jsois.ton_kho", "Tồn kho", ("quanly", "thungan", "kho"), '<path d="M21 8l-9-5-9 5v8l9 5 9-5V8z"/><path d="M3 8l9 5 9-5M12 13v8"/>'),
-    ("jsois.nhat_ky_kho", "Nhật ký kho", ("quanly", "thungan", "kho"), '<circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/>'),
-    ("jsois.danh_muc_bom", "Danh mục & BOM", ("quanly", "kho"), '<path d="M4 4h12a4 4 0 014 4v12H8a4 4 0 01-4-4V4z"/><path d="M8 4v16"/>'),
+    ("jsois.don_hang", "Đơn hàng", '<path d="M8 6h13M8 12h13M8 18h13M3 6h.01M3 12h.01M3 18h.01"/>'),
+    ("jsois.ton_kho", "Tồn kho", '<path d="M21 8l-9-5-9 5v8l9 5 9-5V8z"/><path d="M3 8l9 5 9-5M12 13v8"/>'),
+    ("jsois.nhat_ky_kho", "Nhật ký kho", '<circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/>'),
+    ("jsois.danh_muc_bom", "Danh mục & BOM", '<path d="M4 4h12a4 4 0 014 4v12H8a4 4 0 01-4-4V4z"/><path d="M8 4v16"/>'),
 ]
 
 
@@ -69,17 +69,15 @@ def f_loai_chip(loai):
 @bp.before_request
 def nap_nguoi_dung():
     g.nd = None
-    ten = session.get("nd")
-    if ten in seed.USERS:
-        g.nd = {"ten_dn": ten, **seed.USERS[ten]}
+    ma = session.get("lua_chon")
+    if ma in seed.LUA_CHON:
+        g.nd = {"ma": ma, **seed.LUA_CHON[ma]}
 
 
 @bp.app_context_processor
 def ngu_canh():
     nd = getattr(g, "nd", None)
-    menu = []
-    if nd:
-        menu = [(ep, nhan, svg) for ep, nhan, vt, svg in MENU if nd["vai_tro"] in vt]
+    menu = list(MENU) if nd else []
     return {
         "nd": nd, "menu": menu, "PHIEN_BAN": PHIEN_BAN, "BAN_DUNG": BAN_DUNG,
         "ds_ma_ca": seed.MA_CA, "ma_ca": session.get("ma_ca", seed.MA_CA[0][0]),
@@ -97,17 +95,16 @@ def can_dang_nhap(f):
     return boc
 
 
-def vai_tro(*cho_phep):
-    def trang_tri(f):
-        @wraps(f)
-        def boc(*a, **kw):
-            if g.nd is None:
-                return redirect(url_for("jsois.dang_nhap"))
-            if g.nd["vai_tro"] not in cho_phep:
-                return loi(403, "Tài khoản này không có quyền dùng chức năng đó.")
-            return f(*a, **kw)
-        return boc
-    return trang_tri
+def chi_toan_chuoi(f):
+    """Chức năng dùng chung cả chuỗi (nạp đơn mẫu, đặt lại dữ liệu, sửa BOM): chỉ khi vào chế độ Toàn chuỗi."""
+    @wraps(f)
+    def boc(*a, **kw):
+        if g.nd is None:
+            return redirect(url_for("jsois.dang_nhap"))
+        if g.nd["cn"] is not None:
+            return loi(403, "Chức năng này áp dụng cho cả chuỗi. Hãy đăng xuất rồi chọn Toàn chuỗi để dùng.")
+        return f(*a, **kw)
+    return boc
 
 
 def loi(ma, thong_diep):
@@ -115,8 +112,8 @@ def loi(ma, thong_diep):
 
 
 def pham_vi_cn() -> str | None:
-    """Thu ngân chỉ làm việc với chi nhánh của mình."""
-    return g.nd["cn"] if g.nd and g.nd["vai_tro"] == "thungan" else None
+    """Khi vào theo một chi nhánh thì chỉ làm việc với chi nhánh đó."""
+    return g.nd["cn"] if g.nd else None
 
 
 def kiem_tra_cn_don(don: DonHang):
@@ -127,7 +124,7 @@ def kiem_tra_cn_don(don: DonHang):
 
 @bp.errorhandler(403)
 def e403(_):
-    return loi(403, "Đơn hoặc dữ liệu này thuộc chi nhánh khác, tài khoản của bạn không được xem hay sửa.")
+    return loi(403, "Đơn hoặc dữ liệu này thuộc chi nhánh khác. Bạn đang vào chi nhánh khác nên không xem hay sửa được.")
 
 
 @bp.errorhandler(404)
@@ -166,15 +163,13 @@ def _chay_ghi(ham, thu_lai: int = 3):
 @bp.route("/dang-nhap", methods=["GET", "POST"])
 def dang_nhap():
     if request.method == "POST":
-        ten = (request.form.get("ten_dn") or "").strip()
-        mk = request.form.get("mat_khau") or ""
-        if ten in seed.USERS and mk == seed.MAT_KHAU:
+        ma = request.form.get("lua_chon", "")
+        if ma in seed.LUA_CHON:
             session.clear()
-            session["nd"] = ten
-            return redirect(url_for(TRANG_CHU[seed.USERS[ten]["vai_tro"]]))
-        flash("Tên đăng nhập hoặc mật khẩu chưa đúng.", "bad")
-    tai_khoan = [(k, v["ten"]) for k, v in seed.USERS.items()]
-    return render_template("dang_nhap.html", tai_khoan=tai_khoan, mat_khau=seed.MAT_KHAU)
+            session["lua_chon"] = ma
+            return redirect(url_for("jsois.tong_quan" if seed.LUA_CHON[ma]["cn"] is None else "jsois.don_hang"))
+        flash("Lựa chọn không hợp lệ, hãy chọn lại.", "bad")
+    return render_template("dang_nhap.html", lua_chon=list(seed.LUA_CHON.items()))
 
 
 @bp.post("/dang-xuat")
@@ -194,11 +189,9 @@ def chon_ma_ca():
 # ------------------------------------------------------------------ tổng quan
 
 @bp.route("/")
-@vai_tro("quanly", "thungan", "kho")
+@can_dang_nhap
 def tong_quan():
-    if g.nd["vai_tro"] != "quanly":
-        return redirect(url_for(TRANG_CHU[g.nd["vai_tro"]]))
-    ma_cn = request.args.get("cn") or None
+    ma_cn = pham_vi_cn() or request.args.get("cn") or None
     with db.SessionLocal() as s:
         chi_nhanh = s.scalars(select(ChiNhanh).order_by(ChiNhanh.ma_cn)).all()
         if ma_cn and ma_cn not in {c.ma_cn for c in chi_nhanh}:
@@ -223,11 +216,26 @@ def tong_quan():
                 cb.append("; ".join(thieu))
     khop_nl = {k: all(d["khop"] for d in v.values()) for k, v in ton.items()}
     return render_template("tong_quan.html", chi_nhanh=chi_nhanh, ma_cn=ma_cn, tk=tk, ton=ton, nl=nl, khop_nl=khop_nl,
-                           so_khop=sum(1 for d in dc if d["khop"]), tong_dong=len(dc), canh_bao=cb)
+                           so_khop=sum(1 for d in dc if d["khop"]), tong_dong=len(dc), canh_bao=cb,
+                           cn_co_dinh=pham_vi_cn())
+
+
+@bp.route("/tong-quan/xuat-excel")
+@can_dang_nhap
+def xuat_excel():
+    """Tải dữ liệu dashboard ra Excel (mỗi sheet là một bảng, Power BI nhập trực tiếp được)."""
+    ma_cn = pham_vi_cn() or request.args.get("cn") or None
+    with db.SessionLocal() as s:
+        if ma_cn and s.get(ChiNhanh, ma_cn) is None:
+            ma_cn = None
+        tep = xuat.tao_excel(s, ma_cn, services.bay_gio())
+    ten = f"J-SOIS_tong_quan_{ma_cn or 'toan_chuoi'}_{services.bay_gio():%Y%m%d_%H%M}.xlsx"
+    return send_file(tep, as_attachment=True, download_name=ten,
+                     mimetype="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet")
 
 
 @bp.post("/khoi-tao-lai")
-@vai_tro("quanly")
+@chi_toan_chuoi
 def khoi_tao_lai():
     seed.khoi_tao_du_lieu(lam_moi=True)
     session["ma_ca"] = seed.MA_CA[0][0]
@@ -262,7 +270,7 @@ def _du_lieu_tao_don(s):
 
 
 @bp.route("/don-hang")
-@vai_tro("quanly", "thungan")
+@can_dang_nhap
 def don_hang():
     cn_co_dinh = pham_vi_cn()
     f_kenh = request.args.get("kenh") or ""
@@ -289,7 +297,7 @@ def don_hang():
 
 
 @bp.post("/don-hang/tao")
-@vai_tro("quanly", "thungan")
+@can_dang_nhap
 def tao_don():
     ma_kenh = request.form.get("kenh", "")
     ma_cn = pham_vi_cn() or request.form.get("cn", "")
@@ -318,7 +326,7 @@ def tao_don_ghi(s, ma_kenh, ma_cn, items, ghi_chu, ma_tc):
 
 
 @bp.post("/don-hang/nap-mau")
-@vai_tro("quanly")
+@chi_toan_chuoi
 def nap_mau():
     pham_vi = request.form.get("nhom", "kich_ban")
     ds = seed.DON_MAU[:4] if pham_vi == "kich_ban" else seed.DON_MAU[4:]
@@ -340,7 +348,7 @@ def nap_mau():
 
 
 @bp.post("/don-hang/xac-nhan-dong-thoi")
-@vai_tro("quanly", "thungan")
+@can_dang_nhap
 def xac_nhan_dong_thoi():
     ds = request.form.getlist("ma_don")
     if not ds:
@@ -367,7 +375,7 @@ def xac_nhan_dong_thoi():
 
 
 @bp.route("/don-hang/<ma_don>")
-@vai_tro("quanly", "thungan")
+@can_dang_nhap
 def chi_tiet_don(ma_don):
     with db.SessionLocal() as s:
         don = s.get(DonHang, ma_don)
@@ -408,7 +416,7 @@ def _hanh_dong(ma_don, ham):
 
 
 @bp.post("/don-hang/<ma_don>/xac-nhan")
-@vai_tro("quanly", "thungan")
+@can_dang_nhap
 def xac_nhan(ma_don):
     kq = _hanh_dong(ma_don, lambda s: services.xac_nhan(s, ma_don))
     _thong_bao(kq)
@@ -416,7 +424,7 @@ def xac_nhan(ma_don):
 
 
 @bp.post("/don-hang/<ma_don>/che-bien")
-@vai_tro("quanly", "thungan")
+@can_dang_nhap
 def che_bien(ma_don):
     try:
         _hanh_dong(ma_don, lambda s: services.bat_dau_che_bien(s, ma_don))
@@ -427,7 +435,7 @@ def che_bien(ma_don):
 
 
 @bp.post("/don-hang/<ma_don>/huy")
-@vai_tro("quanly", "thungan")
+@can_dang_nhap
 def huy(ma_don):
     kq = _hanh_dong(ma_don, lambda s: services.huy(s, ma_don))
     thong_bao = {
@@ -441,7 +449,7 @@ def huy(ma_don):
 
 
 @bp.post("/don-hang/<ma_don>/gui-lai")
-@vai_tro("quanly", "thungan")
+@can_dang_nhap
 def gui_lai(ma_don):
     def ghi(s):
         d = s.get(DonHang, ma_don)
@@ -501,7 +509,7 @@ def nhat_ky_kho():
 # ------------------------------------------------------------------ danh mục và BOM
 
 @bp.route("/danh-muc-bom")
-@vai_tro("quanly", "kho")
+@can_dang_nhap
 def danh_muc_bom():
     with db.SessionLocal() as s:
         mon = s.scalars(select(Mon).order_by(Mon.ma_mon)).all()
@@ -509,11 +517,11 @@ def danh_muc_bom():
         bom = s.scalars(select(Bom).order_by(Bom.ma_mon, Bom.id)).all()
     ten_mon = {m.ma_mon: m.ten_mon for m in mon}
     return render_template("danh_muc_bom.html", mon=mon, nl=nl, bom=bom, ten_mon=ten_mon,
-                           duoc_sua=g.nd["vai_tro"] == "quanly")
+                           duoc_sua=pham_vi_cn() is None)
 
 
 @bp.post("/bom/<int:id_bom>/sua")
-@vai_tro("quanly")
+@chi_toan_chuoi
 def sua_bom(id_bom):
     try:
         dm = float(request.form.get("dinh_muc", "").replace(",", "."))
@@ -532,7 +540,7 @@ def sua_bom(id_bom):
 
 
 @bp.post("/bom/them")
-@vai_tro("quanly")
+@chi_toan_chuoi
 def them_bom():
     ma_mon, ma_nl = request.form.get("ma_mon"), request.form.get("ma_nl")
     try:
@@ -558,7 +566,7 @@ def them_bom():
 
 
 @bp.post("/mon/them")
-@vai_tro("quanly")
+@chi_toan_chuoi
 def them_mon():
     ten = (request.form.get("ten_mon") or "").strip()
     dvt = (request.form.get("dvt") or "").strip() or "Phần"

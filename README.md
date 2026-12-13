@@ -17,18 +17,19 @@ python run.py
 Mở http://127.0.0.1:5000. Dữ liệu lưu trong file `instance/jsois.db` (SQLite, tự tạo ở lần chạy đầu).
 Trong VS Code có thể bấm F5 (đã có sẵn `.vscode/launch.json`).
 
-## Tài khoản
+## Vào hệ thống
 
-Mật khẩu chung: `Jsois@123`
+Không cần tài khoản hay mật khẩu. Ở trang đầu bấm chọn một nơi làm việc là vào thẳng:
 
-| Tên đăng nhập | Vai trò | Quyền |
-|---|---|---|
-| quanly01 | Quản lý vận hành chuỗi | Tất cả chi nhánh, tổng quan, sửa BOM, khởi tạo lại dữ liệu |
-| thungan01 | Thu ngân · Pasteur (CN01) | Đơn, tồn kho, nhật ký của chi nhánh mình |
-| thungan02 | Thu ngân · Trần Hưng Đạo (CN02) | Đơn, tồn kho, nhật ký của chi nhánh mình |
-| kho01 | Nhân viên kho | Xem tồn kho, nhật ký kho, BOM |
+| Lựa chọn | Phạm vi |
+|---|---|
+| Jollibee Pasteur (CN01) | Chỉ đơn, tồn kho, nhật ký và dashboard của chi nhánh Pasteur |
+| Jollibee Trần Hưng Đạo (CN02) | Chỉ đơn, tồn kho, nhật ký và dashboard của chi nhánh Trần Hưng Đạo |
+| Toàn chuỗi | Xem cả 2 chi nhánh; nạp đơn mẫu, sửa BOM, thêm món, khởi tạo lại dữ liệu |
 
-## Chạy kịch bản 6 bước (đăng nhập `quanly01`)
+Muốn đổi nơi làm việc thì bấm "Đăng xuất" rồi chọn lại.
+
+## Chạy kịch bản 6 bước (chọn "Toàn chuỗi")
 
 1. Khởi tạo: vào Tồn kho, tồn hiện tại bằng tồn đầu kỳ, đối chiếu 20/20 dòng khớp.
 2. Nhận đơn đa kênh: vào Đơn hàng, bấm "Nạp 4 đơn mẫu DH001–DH004" (hoặc tự tạo bằng form, có thể nạp từng đơn mẫu).
@@ -39,9 +40,15 @@ Mật khẩu chung: `Jsois@123`
 6. Đối chiếu: vào Tổng quan. Kết quả đúng: 4 đơn; 2 đã xác nhận; 1 chờ; 1 hủy; giá trị đơn xác nhận 190.000 đ; tồn kho đối chiếu khớp.
 
 Các ca ngoại lệ khác: hủy sau "Bắt đầu chế biến" không hoàn kho; "Gửi lại yêu cầu" trên đơn không tạo đơn trùng.
-Muốn chạy lại từ đầu: Tổng quan, "Khởi tạo lại dữ liệu".
+Muốn chạy lại từ đầu: Tổng quan, "Khởi tạo lại dữ liệu" (chỉ có khi vào Toàn chuỗi).
 
-## Kiểm thử tự động (12 ca + 2 ca bổ sung)
+## Xuất Excel / Power BI
+
+Ở Tổng quan bấm "Xuất Excel" để tải file `.xlsx` của dashboard (theo chi nhánh đang xem). File gồm 6 sheet, mỗi sheet là một bảng:
+Tổng quan, Đơn theo kênh, Đơn theo chi nhánh, Tồn kho đối chiếu, Danh sách đơn, Nhật ký kho. Dữ liệu là giá trị tĩnh, không dùng công thức.
+Power BI Desktop: Get data → Excel workbook → chọn file → tick các bảng cần dùng (tên bảng: TongQuan, DonTheoKenh, DonTheoChiNhanh, TonKhoDoiChieu, DanhSachDon, NhatKyKho).
+
+## Kiểm thử tự động (12 ca + các ca bổ sung)
 
 ```bash
 pip install -r requirements-dev.txt
@@ -57,15 +64,17 @@ app.py              điểm vào cho Vercel, tạo ứng dụng Flask
 run.py              chạy trên máy
 jsois_db.py         kết nối CSDL (SQLite trên máy, PostgreSQL khi triển khai)
 jsois_models.py     mô hình dữ liệu (9 bảng)
-jsois_seed.py       bộ dữ liệu theo Phụ lục D, tài khoản, mã ca
+jsois_seed.py       bộ dữ liệu theo Phụ lục D, các lựa chọn chi nhánh khi vào, mã ca
 jsois_services.py   nghiệp vụ: nhận đơn, xác nhận, hủy, thống kê, đối chiếu
-jsois_views.py      các màn hình và phân quyền
+jsois_views.py      các màn hình và giới hạn theo chi nhánh
+jsois_xuat.py       xuất dashboard ra Excel
 *.html              giao diện (Flask đọc template ngay trong thư mục này)
+dang_nhap_noi_dung.html   phần chọn chi nhánh, được dang_nhap.html nhúng vào
 jsois.css           kiểu dáng, phục vụ tại /static/jsois.css
-test_jsois.py, conftest.py   12 ca kiểm thử + 2 ca bổ sung
+test_jsois.py, conftest.py   12 ca kiểm thử + các ca bổ sung
 ```
 
-Cần đủ cả `base.html`, `dang_nhap.html` và `jsois.css` trong cùng thư mục thì web mới chạy.
+Cần đủ cả `base.html`, `dang_nhap.html`, `dang_nhap_noi_dung.html` và `jsois.css` trong cùng thư mục thì web mới chạy.
 
 ## Triển khai Vercel (làm sau khi nhóm duyệt)
 

@@ -134,23 +134,33 @@ def test_tc_db_08_kich_ban_day_du_va_dashboard(app, nap_4_don):
 
 # TC-PB-09 ---------------------------------------------------------------
 def test_tc_pb_09_phan_bo_chi_nhanh(app, client, nap_4_don):
-    dang_nhap(client, "thungan01")
+    dang_nhap(client, "CN01")
     html = client.get("/don-hang").get_data(as_text=True)
     assert "/don-hang/DH001" in html and "/don-hang/DH002" in html
     assert "/don-hang/DH003" not in html and "/don-hang/DH004" not in html
     assert client.get("/don-hang/DH003").status_code == 403
     assert client.post("/don-hang/DH003/xac-nhan").status_code == 403
     assert don("DH003").trang_thai == services.CHO and ton("CN02", "NL05") == 3
-    # chi nhánh của thu ngân luôn bị ép về CN01 dù gửi lên CN02
+    # vào chi nhánh nào thì đơn mới luôn thuộc chi nhánh đó, dù gửi lên CN02
     r = client.post("/don-hang/tao", data={"kenh": "POS", "cn": "CN02", "sl_M05": "1"})
     assert r.status_code == 302
     with db.SessionLocal() as s:
         moi = s.scalars(select(DonHang).order_by(DonHang.ma_don.desc())).first()
     assert moi.ma_cn == "CN01" and moi.ma_don == "DH005"
-    # nhân viên kho không vào được đơn hàng
+    # chi nhánh khác: không thấy đơn của CN01, tồn kho và nhật ký chỉ của chi nhánh mình
     c2 = app.test_client()
-    dang_nhap(c2, "kho01")
-    assert c2.get("/don-hang").status_code == 403 and c2.get("/ton-kho").status_code == 200
+    dang_nhap(c2, "CN02")
+    assert c2.get("/don-hang/DH001").status_code == 403
+    html2 = c2.get("/ton-kho").get_data(as_text=True)
+    assert c2.get("/ton-kho").status_code == 200 and "Pasteur" not in html2.split("<main")[1]
+    # chức năng dùng chung cả chuỗi chỉ có ở chế độ Toàn chuỗi
+    for url in ("/khoi-tao-lai", "/don-hang/nap-mau", "/mon/them"):
+        assert c2.post(url).status_code == 403, url
+    assert client.post("/bom/1/sua", data={"dinh_muc": "2"}).status_code == 403
+    assert ton("CN01", "NL01") == 50 and don("DH001") is not None  # không có gì bị đặt lại
+    c3 = app.test_client()
+    dang_nhap(c3, "ALL")
+    assert c3.post("/bom/1/sua", data={"dinh_muc": "2"}).status_code == 302
 
 
 # TC-CB-10 ---------------------------------------------------------------
@@ -209,14 +219,89 @@ def test_tc_ng_12_khong_ton_am_khi_dong_thoi(app):
 
 
 # Bổ sung ----------------------------------------------------------------
-def test_dang_nhap_sai_va_dung(app, client):
-    assert "chưa đúng" in client.post("/dang-nhap", data={"ten_dn": "quanly01", "mat_khau": "sai"}).get_data(as_text=True)
-    assert client.get("/don-hang").status_code == 302  # chưa đăng nhập thì chuyển về trang đăng nhập
-    assert dang_nhap(client, "thungan02").headers["Location"].endswith("/don-hang")
+def test_chon_chi_nhanh_de_vao(app, client):
+    assert client.get("/don-hang").status_code == 302  # chưa chọn thì chuyển về trang chọn chi nhánh
+    html = client.get("/dang-nhap").get_data(as_text=True)
+    assert "Jollibee Pasteur" in html and "Trần Hưng Đạo" in html and "Toàn chuỗi" in html
+    assert "mật khẩu" not in html.lower()
+    assert "không hợp lệ" in client.post("/dang-nhap", data={"lua_chon": "CN99"}).get_data(as_text=True)
+    assert client.get("/don-hang").status_code == 302
+    assert dang_nhap(client, "CN02").headers["Location"].endswith("/don-hang")
+    assert dang_nhap(client, "ALL").headers["Location"].endswith("/")
+
+
+def test_tong_quan_theo_chi_nhanh(app, client, nap_4_don):
+    chay(services.xac_nhan, "DH001")
+    chay(services.xac_nhan, "DH003")
+    dang_nhap(client, "CN01")
+    html = client.get("/").get_data(as_text=True)
+    assert "Tổng quan chi nhánh" in html and "Khởi tạo lại dữ liệu" not in html
+    assert client.get("/?cn=CN02").get_data(as_text=True) == html  # không xem lẫn được chi nhánh khác
+    dang_nhap(client, "ALL")
+    assert "Tổng quan chuỗi" in client.get("/").get_data(as_text=True)
+
+
+def _mo_excel(resp):
+    from io import BytesIO
+    from openpyxl import load_workbook
+    assert resp.status_code == 200
+    assert resp.mimetype == "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
+    assert ".xlsx" in resp.headers["Content-Disposition"]
+    return load_workbook(BytesIO(resp.data))
+
+
+def _bang(wb, ten_sheet):
+    ws = wb[ten_sheet]
+    (ten_bang, ref), = ws.tables.items()
+    return [[c.value for c in r] for r in ws[ref]], ten_bang
+
+
+def test_xuat_excel_dashboard(app, client, nap_4_don):
+    assert client.get("/tong-quan/xuat-excel").status_code == 302  # chưa vào thì không tải được
+    chay(services.xac_nhan, "DH001")
+    chay(services.xac_nhan_dong_thoi, ["DH003", "DH004"])
+    chay(services.xac_nhan, "DH002")
+    chay(services.huy, "DH002")
+    dang_nhap(client, "ALL")
+    wb = _mo_excel(client.get("/tong-quan/xuat-excel"))
+    assert wb.sheetnames == ["Tổng quan", "Đơn theo kênh", "Đơn theo chi nhánh", "Tồn kho đối chiếu", "Danh sách đơn", "Nhật ký kho"]
+    tq, ten = _bang(wb, "Tổng quan")
+    assert ten == "TongQuan" and dict(tq[1:]) == {
+        "Tổng số đơn": 4, "Đơn đã xác nhận": 2, "Đơn chờ xác nhận": 1, "Đơn đã hủy": 1,
+        "Giá trị đơn xác nhận (đ)": 190000, "Số dòng tồn kho đối chiếu khớp": 20, "Tổng số dòng tồn kho đối chiếu": 20}
+    assert dict((r[0], r[2]) for r in _bang(wb, "Đơn theo kênh")[0][1:]) == {"POS": 1, "WEB": 2, "DEL": 1}
+    assert dict((r[0], r[2]) for r in _bang(wb, "Đơn theo chi nhánh")[0][1:]) == {"CN01": 2, "CN02": 2}
+    ton_kho, _ = _bang(wb, "Tồn kho đối chiếu")
+    assert len(ton_kho) == 21 and all(r[10] == "Khớp" for r in ton_kho[1:])
+    cn2 = {r[2]: r[9] for r in ton_kho[1:] if r[0] == "CN02"}
+    assert cn2["NL05"] == 1 and cn2["NL04"] == 8
+    don_ds, _ = _bang(wb, "Danh sách đơn")
+    assert [r[0] for r in don_ds[1:]] == ["DH001", "DH002", "DH003", "DH004"]
+    assert [r[5] for r in don_ds[1:]] == ["Đã xác nhận", "Đã hủy", "Đã xác nhận", "Chờ xác nhận"]
+    assert len(_bang(wb, "Nhật ký kho")[0]) - 1 == len(log())
+    # dữ liệu tĩnh (không công thức) để Power BI đọc được giá trị
+    assert not any(c.data_type == "f" for ws in wb for row in ws.iter_rows() for c in row)
+    # lọc theo chi nhánh; vào theo chi nhánh thì luôn bị giới hạn ở chi nhánh đó
+    wb1 = _mo_excel(client.get("/tong-quan/xuat-excel?cn=CN01"))
+    assert dict(_bang(wb1, "Tổng quan")[0][1:])["Tổng số đơn"] == 2
+    assert len(_bang(wb1, "Tồn kho đối chiếu")[0]) == 11
+    c2 = app.test_client()
+    dang_nhap(c2, "CN02")
+    wb2 = _mo_excel(c2.get("/tong-quan/xuat-excel?cn=CN01"))
+    assert {r[3] for r in _bang(wb2, "Danh sách đơn")[0][1:]} == {"CN02"}
+
+
+def test_xuat_excel_khi_chua_co_don(app, client):
+    dang_nhap(client)
+    wb = _mo_excel(client.get("/tong-quan/xuat-excel"))
+    assert dict(_bang(wb, "Tổng quan")[0][1:])["Tổng số đơn"] == 0
+    assert len(wb["Danh sách đơn"].tables) == 1
 
 
 def test_giao_dien_khong_chua_chu_demo(app, client, nap_4_don):
+    html = client.get("/dang-nhap").get_data(as_text=True).lower()
+    assert "demo" not in html
     dang_nhap(client)
-    for url in ("/", "/don-hang", "/don-hang/DH001", "/ton-kho", "/nhat-ky-kho", "/danh-muc-bom", "/dang-nhap"):
+    for url in ("/", "/don-hang", "/don-hang/DH001", "/ton-kho", "/nhat-ky-kho", "/danh-muc-bom"):
         html = client.get(url).get_data(as_text=True).lower()
         assert "demo" not in html, url

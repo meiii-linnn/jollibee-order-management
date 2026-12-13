@@ -11,7 +11,7 @@
   <form method="post" action="{{ url_for('jsois.xac_nhan_dong_thoi') }}" id="f-dt"></form>
   <div class="row" style="align-items:center">
     <button class="btn2" type="submit" form="f-dt">Xác nhận đồng thời các đơn đã chọn</button>
-    {% if nd.vai_tro == 'quanly' %}
+    {% if not cn_co_dinh %}
     <form method="post" action="{{ url_for('jsois.nap_mau') }}" style="margin:0"><input type="hidden" name="nhom" value="kich_ban"><button class="btn2" type="submit">Nạp 4 đơn mẫu DH001–DH004</button></form>
     <form method="post" action="{{ url_for('jsois.nap_mau') }}" style="margin:0"><input type="hidden" name="nhom" value="them"><button class="btn2" type="submit">Nạp thêm đơn mẫu DH005–DH008</button></form>
     {% endif %}
@@ -28,7 +28,7 @@
         <td><span class="chip {{ d.trang_thai|trang_thai_chip }}">{{ d.trang_thai }}</span>{% if d.da_che_bien and d.trang_thai == 'Đã xác nhận' %} <span class="chip wt">Đang chế biến</span>{% endif %}{% if d.canh_bao and d.trang_thai == 'Chờ xác nhận' %} <span class="chip bad">{{ d.canh_bao }}</span>{% endif %}</td>
       </tr>
     {% else %}
-      <tr><td colspan="8" style="color:var(--muted)">Chưa có đơn nào phù hợp. Hãy tạo đơn ở bên dưới{% if nd.vai_tro == 'quanly' %} hoặc nạp đơn mẫu{% endif %}.</td></tr>
+      <tr><td colspan="8" style="color:var(--muted)">Chưa có đơn nào phù hợp. Hãy tạo đơn ở bên dưới{% if not cn_co_dinh %} hoặc nạp đơn mẫu{% endif %}.</td></tr>
     {% endfor %}
     </tbody>
   </table>

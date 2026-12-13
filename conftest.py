@@ -26,8 +26,9 @@ def client(app):
     return app.test_client()
 
 
-def dang_nhap(client, ten="quanly01"):
-    return client.post("/dang-nhap", data={"ten_dn": ten, "mat_khau": seed.MAT_KHAU})
+def dang_nhap(client, lua_chon="ALL"):
+    """Vào hệ thống bằng cách chọn chi nhánh (CN01, CN02) hoặc ALL = toàn chuỗi."""
+    return client.post("/dang-nhap", data={"lua_chon": lua_chon})
 
 
 @pytest.fixture()

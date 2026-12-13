@@ -1,11 +1,14 @@
 {% extends "base.html" %}
 {% block title %}Tổng quan{% endblock %}
-{% block heading %}<h1>Tổng quan chuỗi</h1><div class="sub">Cập nhật lúc {{ bay_gio|gio('%H:%M · %d/%m/%Y') }}</div>{% endblock %}
+{% block heading %}<h1>{{ 'Tổng quan chi nhánh' if cn_co_dinh else 'Tổng quan chuỗi' }}</h1><div class="sub">Cập nhật lúc {{ bay_gio|gio('%H:%M · %d/%m/%Y') }}</div>{% endblock %}
 {% block content %}
 <div class="row" style="align-items:center">
+  {% if not cn_co_dinh %}
   <span class="lb">Chi nhánh</span>
   <a class="seg {{ 'on' if not ma_cn }}" href="{{ url_for('jsois.tong_quan') }}">Tất cả</a>
   {% for c in chi_nhanh %}<a class="seg {{ 'on' if ma_cn == c.ma_cn }}" href="{{ url_for('jsois.tong_quan', cn=c.ma_cn) }}">{{ c.ten_cn }} ({{ c.ma_cn }})</a>{% endfor %}
+  {% endif %}
+  <a class="btn2" style="margin-left:auto;display:inline-flex;align-items:center;text-decoration:none" href="{{ url_for('jsois.xuat_excel', cn=ma_cn) if ma_cn else url_for('jsois.xuat_excel') }}" title="Tải dữ liệu dashboard thành file Excel (dùng được cho Power BI)">Xuất Excel</a>
 </div>
 <div class="row">
   <div class="card kpi"><div class="lb">Tổng số đơn</div><div class="n">{{ tk.tong }}</div></div>
@@ -40,8 +43,8 @@
     </tbody>
   </table>
 </section>
-<section class="card cardrow" style="align-items:center;justify-content:space-between;gap:12px">
+{% if not cn_co_dinh %}<section class="card cardrow" style="align-items:center;justify-content:space-between;gap:12px">
   <div><div class="ttl">Khởi tạo lại dữ liệu</div><div class="sub">Đưa tồn kho về đầu kỳ và xóa toàn bộ đơn hàng, nhật ký để chạy lại từ đầu.</div></div>
   <form method="post" action="{{ url_for('jsois.khoi_tao_lai') }}" onsubmit="return confirm('Xóa toàn bộ đơn và nhật ký, đưa tồn kho về đầu kỳ?');"><button class="btn2" type="submit">Khởi tạo lại dữ liệu</button></form>
-</section>
+</section>{% endif %}
 {% endblock %}
