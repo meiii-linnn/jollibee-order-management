@@ -169,7 +169,7 @@ def dang_nhap():
             session["lua_chon"] = ma
             return redirect(url_for("jsois.tong_quan" if seed.LUA_CHON[ma]["cn"] is None else "jsois.don_hang"))
         flash("Lựa chọn không hợp lệ, hãy chọn lại.", "bad")
-    return render_template("dang_nhap.html", lua_chon=list(seed.LUA_CHON.items()))
+    return render_template("chon_chi_nhanh.html", lua_chon=list(seed.LUA_CHON.items()))
 
 
 @bp.post("/dang-xuat")

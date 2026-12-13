@@ -69,12 +69,12 @@ jsois_services.py   nghiệp vụ: nhận đơn, xác nhận, hủy, thống kê
 jsois_views.py      các màn hình và giới hạn theo chi nhánh
 jsois_xuat.py       xuất dashboard ra Excel
 *.html              giao diện (Flask đọc template ngay trong thư mục này)
-dang_nhap_noi_dung.html   phần chọn chi nhánh, được dang_nhap.html nhúng vào
+chon_chi_nhanh.html  trang chọn chi nhánh khi vào hệ thống
 jsois.css           kiểu dáng, phục vụ tại /static/jsois.css
 test_jsois.py, conftest.py   12 ca kiểm thử + các ca bổ sung
 ```
 
-Cần đủ cả `base.html`, `dang_nhap.html`, `dang_nhap_noi_dung.html` và `jsois.css` trong cùng thư mục thì web mới chạy.
+Cần có `base.html` và `jsois.css` trong cùng thư mục thì web mới chạy (`dang_nhap.html` cũ không còn được dùng, để hay xóa đều được).
 
 ## Triển khai Vercel (làm sau khi nhóm duyệt)
 

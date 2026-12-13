@@ -223,7 +223,7 @@ def test_chon_chi_nhanh_de_vao(app, client):
     assert client.get("/don-hang").status_code == 302  # chưa chọn thì chuyển về trang chọn chi nhánh
     html = client.get("/dang-nhap").get_data(as_text=True)
     assert "Jollibee Pasteur" in html and "Trần Hưng Đạo" in html and "Toàn chuỗi" in html
-    assert "mật khẩu" not in html.lower()
+    assert "mật khẩu" not in html.lower() and "tên đăng nhập" not in html.lower()
     assert "không hợp lệ" in client.post("/dang-nhap", data={"lua_chon": "CN99"}).get_data(as_text=True)
     assert client.get("/don-hang").status_code == 302
     assert dang_nhap(client, "CN02").headers["Location"].endswith("/don-hang")
