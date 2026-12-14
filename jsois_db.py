@@ -8,7 +8,6 @@ from pathlib import Path
 
 from sqlalchemy import create_engine, event
 from sqlalchemy.orm import DeclarativeBase, sessionmaker
-from sqlalchemy.pool import NullPool
 
 ROOT = Path(__file__).resolve().parent
 
@@ -54,7 +53,8 @@ def init_engine(url: str | None = None):
         def _bat_dau(conn):
             conn.exec_driver_sql("BEGIN IMMEDIATE")
     else:
-        # Môi trường serverless: không giữ kết nối giữa các lần gọi.
-        engine = create_engine(url, poolclass=NullPool)
+        # Giữ sẵn một vài kết nối khi instance còn ấm để mỗi trang khỏi phải bắt tay (TCP + TLS + xác thực) lại với
+        # PostgreSQL; pre_ping tự nối lại nếu kết nối đã bị máy chủ đóng khi nhàn rỗi.
+        engine = create_engine(url, pool_size=2, max_overflow=3, pool_pre_ping=True, pool_recycle=240)
     SessionLocal = sessionmaker(engine, expire_on_commit=False)
     return engine

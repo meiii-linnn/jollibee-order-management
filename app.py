@@ -31,6 +31,9 @@ def create_app(db_url: str | None = None, secret_key: str | None = None) -> Flas
             if state["xong"]:
                 return
             try:
+                if seed.da_co_du_lieu():
+                    state["xong"] = True
+                    return
                 seed.khoi_tao_du_lieu()
             except IntegrityError:
                 # Hai tiến trình khởi động cùng lúc: bên kia đã nạp xong.

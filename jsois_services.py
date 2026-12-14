@@ -37,9 +37,12 @@ def _so(x: float) -> str:
 def phan_tich_bom(s, items: dict[str, int]) -> list[dict]:
     """Nhu cầu nguyên liệu của một tập món: Qi = Σ qj × bij, giữ thứ tự xuất hiện."""
     ket_qua: dict[str, dict] = {}
+    theo_mon: dict[str, list] = {}
+    if items:  # một truy vấn cho tất cả món thay vì mỗi món một lần
+        for b in s.scalars(select(Bom).where(Bom.ma_mon.in_(list(items))).order_by(Bom.id)):
+            theo_mon.setdefault(b.ma_mon, []).append(b)
     for ma_mon, sl in items.items():
-        dong = s.scalars(select(Bom).where(Bom.ma_mon == ma_mon).order_by(Bom.id)).all()
-        for b in dong:
+        for b in theo_mon.get(ma_mon, []):
             nl = ket_qua.setdefault(b.ma_nl, {"ma_nl": b.ma_nl, "nhu_cau": 0.0, "phan": []})
             nl["nhu_cau"] += sl * b.dinh_muc
             nl["phan"].append(f"{sl} × {_so(b.dinh_muc)}")
@@ -95,6 +98,17 @@ def ma_tham_chieu_ke_tiep(s, ma_kenh: str) -> str:
     cac_ma = s.scalars(select(DonHang.ma_tham_chieu).where(DonHang.ma_tham_chieu.like(tien_to + "%"))).all()
     so = max((int(m[len(tien_to):]) for m in cac_ma if m[len(tien_to):].isdigit()), default=0)
     return f"{tien_to}{so + 1:06d}"
+
+
+def ma_tham_chieu_ke_tiep_nhieu_kenh(s, cac_kenh: list[str]) -> dict[str, str]:
+    """Mã tham chiếu kế tiếp của nhiều kênh chỉ bằng một truy vấn."""
+    tat_ca = s.scalars(select(DonHang.ma_tham_chieu)).all()
+    kq = {}
+    for k in cac_kenh:
+        tien_to = f"{k}-"
+        so = max((int(m[len(tien_to):]) for m in tat_ca if m.startswith(tien_to) and m[len(tien_to):].isdigit()), default=0)
+        kq[k] = f"{tien_to}{so + 1:06d}"
+    return kq
 
 
 def tao_don(s, *, ma_kenh: str, ma_cn: str, items: dict[str, int], ghi_chu: str = "",
@@ -259,8 +273,8 @@ def doi_chieu(s, ma_cn: str | None = None) -> list[dict]:
     tong = {(r[0], r[1], r[2]): r[3] for r in s.execute(
         select(GiaoDichKho.ma_cn, GiaoDichKho.ma_nl, GiaoDichKho.loai, func.sum(GiaoDichKho.so_luong))
         .where(GiaoDichKho.loai.in_([TRU, HOAN])).group_by(GiaoDichKho.ma_cn, GiaoDichKho.ma_nl, GiaoDichKho.loai))}
-    he_so = {m.ma_nl: max((b.dinh_muc for b in s.scalars(select(Bom).where(Bom.ma_nl == m.ma_nl))), default=0)
-             for m in nl.values()}
+    dm_max = dict(s.execute(select(Bom.ma_nl, func.max(Bom.dinh_muc)).group_by(Bom.ma_nl)).all())
+    he_so = {ma: (dm_max.get(ma) or 0) for ma in nl}
     ket_qua = []
     for t in s.scalars(q):
         tru = -(tong.get((t.ma_cn, t.ma_nl, TRU)) or 0)

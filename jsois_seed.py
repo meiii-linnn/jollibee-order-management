@@ -88,6 +88,15 @@ MA_CA = [
 ]
 
 
+def da_co_du_lieu() -> bool:
+    """Kiểm tra nhanh bằng một truy vấn: bảng đã tạo và đã nạp dữ liệu đầu kỳ chưa."""
+    try:
+        with db.SessionLocal() as s:
+            return bool(s.scalar(select(func.count()).select_from(Kenh)))
+    except Exception:
+        return False
+
+
 def khoi_tao_du_lieu(lam_moi: bool = False) -> bool:
     """Tạo bảng và nạp dữ liệu đầu kỳ. Trả về True nếu vừa nạp mới."""
     if lam_moi:

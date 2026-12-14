@@ -11,7 +11,6 @@ from sqlalchemy.exc import IntegrityError
 import jsois_db as db
 import jsois_seed as seed
 import jsois_services as services
-import jsois_xuat as xuat
 from jsois_models import (Bom, ChiNhanh, DonHang, GiaoDichKho, Kenh, Mon, NguyenLieu, TonKho)
 from jsois_services import LoiNghiepVu
 
@@ -228,6 +227,7 @@ def xuat_excel():
     with db.SessionLocal() as s:
         if ma_cn and s.get(ChiNhanh, ma_cn) is None:
             ma_cn = None
+        import jsois_xuat as xuat  # chỉ nạp openpyxl khi thật sự xuất file
         tep = xuat.tao_excel(s, ma_cn, services.bay_gio())
     ten = f"J-SOIS_tong_quan_{ma_cn or 'toan_chuoi'}_{services.bay_gio():%Y%m%d_%H%M}.xlsx"
     return send_file(tep, as_attachment=True, download_name=ten,
@@ -264,7 +264,7 @@ def _du_lieu_tao_don(s):
         "mon": [{"ma": m.ma_mon, "ten": m.ten_mon, "gia": m.gia} for m in mon],
         "bom": bom, "ton": ton,
         "nl": {k: {"ten": v.ten_nl, "dv": v.don_vi} for k, v in nl.items()},
-        "ma_tc": {k.ma_kenh: services.ma_tham_chieu_ke_tiep(s, k.ma_kenh) for k in s.scalars(select(Kenh))},
+        "ma_tc": services.ma_tham_chieu_ke_tiep_nhieu_kenh(s, list(s.scalars(select(Kenh.ma_kenh)))),
         "mau": mau,
     }
 
